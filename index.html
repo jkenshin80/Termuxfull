@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Termux Interactive Guide — Full</title>
+  <style>
+    :root{--bg:#0b1220;--panel:#0f1724;--muted:#9aa4b2;--accent:#34d399;--accent2:#60a5fa}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial;background:var(--bg);color:#e6eef6}
+    .app{display:flex;height:100vh}
+    .sidebar{width:320px;background:linear-gradient(180deg,#071028 0%,#0b1a2a 100%);border-right:1px solid rgba(255,255,255,0.03);padding:18px;overflow:auto}
+    .brand{font-weight:700;color:var(--accent2);font-size:18px;margin-bottom:8px}
+    .search{display:flex;margin-bottom:12px}
+    .search input{flex:1;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .section-title{margin-top:10px;color:var(--muted);font-size:12px;text-transform:uppercase}
+    .item{padding:8px 6px;border-radius:8px;margin-top:6px;cursor:pointer;border:1px solid transparent}
+    .item:hover{background:rgba(255,255,255,0.02);border-color:rgba(255,255,255,0.02)}
+    .item .t{font-weight:600}
+    .item .s{font-size:12px;color:var(--muted);margin-top:4px}
+
+    .content{flex:1;padding:22px;overflow:auto}
+    .card{background:linear-gradient(180deg,var(--panel),#0b1622);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.02);box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    h1{margin:0 0 8px 0;color:var(--accent2)}
+    .meta{color:var(--muted);margin-bottom:12px}
+    pre{background:#061223;padding:12px;border-radius:8px;overflow:auto;font-family:Menlo,monospace;font-size:13px}
+    .btns{display:flex;gap:8px;margin-top:12px}
+    /* Binago para sa mas magandang hitsura ng contact button */
+    .btn{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit;cursor:pointer; text-decoration: none; display: inline-block;}
+    .btn.ghost{background:rgba(255,255,255,0.02)}
+    .link{color:var(--accent)}
+    .levels{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+    .level-btn{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.02);cursor:pointer;font-size:13px}
+    footer{margin-top:16px;color:var(--muted);font-size:13px}
+    .small{font-size:13px;color:var(--muted)}
+    @media(max-width:880px){.sidebar{width:240px}.app{flex-direction:column}.content{height:calc(100vh - 260px);overflow:auto}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">Termux Interactive Guide — Full</div>
+      <div class="search"><input id="q" placeholder="Search commands…" oninput="renderList()" /></div>
+
+      <div class="levels">
+        <div class="level-btn" onclick="filterLevel('All')">All</div>
+        <div class="level-btn" onclick="filterLevel('Basic')">Basic</div>
+        <div class="level-btn" onclick="filterLevel('Intermediate')">Intermediate</div>
+        <div class="level-btn" onclick="filterLevel('Advanced')">Advanced</div>
+        <div class="level-btn" onclick="filterLevel('Hidden')">Hidden</div>
+      </div>
+
+      <div id="list"></div>
+      <footer>Click an item to open details on the right. Use copy button to copy command.</footer>
+    </aside>
+
+    <main class="content">
+      <div id="detail" class="card">
+        <h1>Welcome 🎯</h1>
+        <div class="meta">Nexux Team</div>
+        <div class="small">Kung may iba pa kayong katanungan, contact lang:</div>
+        <div class="btns">
+            <a href="https://www.facebook.com/share/17DGA7NJKQ/" target="_blank" class="btn">Contact via Facebook</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script>
+// Complete dataset (user-provided list) — ngrok/localtunnel removed
+const ITEMS = [
+  // Basic
+  {id:'update', level:'Basic', title:'Update/upgrade packages (pkg update, pkg upgrade)',
+   desc:'Update package lists and upgrade installed packages to latest versions.',
+   cmd:'pkg update && pkg upgrade',
+   tutorial:'Run regularly to keep packages secure and up to date. Confirm prompts or use -y for automatic yes.',
+   link:'https://wiki.termux.org/wiki/Package_management'},
+
+  {id:'install', level:'Basic', title:'Install packages (pkg install)',
+   desc:'Install Termux packages using pkg (wrapper for apt).',
+   cmd:'pkg install <package>',
+   tutorial:'Search packages with pkg search <term> then install. Example: pkg install python git.',
+   link:'https://wiki.termux.org/wiki/Package_management'},
+
+  {id:'shell-basic', level:'Basic', title:'Basic shell commands (ls, cp, mv, rm, mkdir, etc.)',
+   desc:'Common file and directory operations in the shell.',
+   cmd:'ls -la; cp src dest; mv a b; rm file; mkdir newdir',
+   tutorial:'Use ls -la to view hidden files; use rm -rf carefully (dangerous).',
+   link:'https://linuxcommand.org/'},
+
+  {id:'bash-scripts', level:'Basic', title:'Run Bash scripts',
+   desc:'Execute shell scripts to automate tasks.',
+   cmd:'bash script.sh OR ./script.sh (after chmod +x script.sh)',
+   tutorial:'Make scripts executable with chmod +x and add a shebang (#!/bin/bash) at top.',
+   link:'https://www.gnu.org/software/bash/manual/'},
+
+  {id:'edit-files', level:'Basic', title:'Edit files (nano, vim)',
+   desc:'Edit text files using editors available in Termux.',
+   cmd:'nano file.txt OR vim file.txt',
+   tutorial:'Nano is beginner-friendly; learn basic Vim modes (insert, normal) for vim.',
+   link:'https://www.vim.org/'},
+
+  {id:'storage', level:'Basic', title:'Use storage access (termux-setup-storage)',
+   desc:'Grant Termux access to shared storage (creates ~/storage symlinks).',
+   cmd:'termux-setup-storage',
+   tutorial:'Run once to allow Termux to access /sdcard; accept permission prompt.',
+   link:'https://wiki.termux.org/wiki/Termux:API#Storage'},
+
+  {id:'manage-files', level:'Basic', title:'Manage files and folders',
+   desc:'Copy, move, remove and organize files.',
+   cmd:'cp -r src/ dest/; rm -rf folder; mv file folder/',
+   tutorial:'Use find to locate files and rsync for robust copying/syncing.',
+   link:'https://linuxcommand.org/'},
+
+  {id:'system-info', level:'Basic', title:'View system info (uname, top, htop)',
+   desc:'Check kernel, architecture and running processes.',
+   cmd:'uname -a; top; htop',
+   tutorial:'Install htop with pkg install htop for interactive process management.',
+   link:'https://htop.dev/'},
+
+  {id:'git', level:'Basic', title:'Use Git (clone, commit, push, pull)',
+   desc:'Version control from Termux — clone, commit, push to remote repos.',
+   cmd:'git clone <repo>; git add .; git commit -m "msg"; git push',
+   tutorial:'Set up SSH keys or use HTTPS with token. Configure git user.name and user.email.',
+   link:'https://git-scm.com/docs'},
+
+  {id:'python', level:'Basic', title:'Run Python',
+   desc:'Run Python scripts and REPL on Termux.',
+   cmd:'python3 script.py',
+   tutorial:'Install packages with pip and use virtualenv to isolate projects if needed.',
+   link:'https://www.python.org/'},
+
+  {id:'node', level:'Basic', title:'Run Node.js',
+   desc:'Execute JavaScript server scripts with Node.js.',
+   cmd:'node index.js',
+   tutorial:'Use npm or pnpm to manage dependencies and package.json for scripts.',
+   link:'https://nodejs.org/'},
+
+  {id:'php', level:'Basic', title:'Run PHP',
+   desc:'Run PHP built-in server for quick testing.',
+   cmd:'php -S 0.0.0.0:8000',
+   tutorial:'Useful for testing PHP projects locally; point browser to device IP.',
+   link:'https://www.php.net/'},
+
+  {id:'ruby', level:'Basic', title:'Run Ruby',
+   desc:'Execute Ruby scripts or run small servers.',
+   cmd:'ruby script.rb',
+   tutorial:'Install gems with gem install <gemname> to extend functionality.',
+   link:'https://www.ruby-lang.org/'},
+
+  {id:'perl', level:'Basic', title:'Run Perl',
+   desc:'Execute Perl scripts for text processing.',
+   cmd:'perl script.pl',
+   tutorial:'Perl is useful for quick one-liners and file processing tasks.',
+   link:'https://www.perl.org/'},
+
+  {id:'pkg-managers', level:'Basic', title:'Use pip / npm / gem',
+   desc:'Language package managers to install libraries and dependencies.',
+   cmd:'pip install requests; npm i express; gem install bundler',
+   tutorial:'Use virtualenv for Python to avoid global package conflicts.',
+   link:'https://pip.pypa.io/'},
+
+  {id:'http-server', level:'Basic', title:'Run simple HTTP server (python -m http.server)',
+   desc:'Serve files over HTTP for quick sharing on local network.',
+   cmd:'python3 -m http.server 8000',
+   tutorial:'Access via http://<device-ip>:8000 from other devices on same network.',
+   link:'https://docs.python.org/3/library/http.server.html'},
+
+  {id:'wget-curl', level:'Basic', title:'Use wget / curl',
+   desc:'Download files or make HTTP requests from CLI.',
+   cmd:'wget http://example.com/file; curl -O http://example.com/file',
+   tutorial:'Use curl -I to inspect response headers or curl -L to follow redirects.',
+   link:'https://curl.se/'},
+
+  {id:'scp', level:'Basic', title:'Transfer files (scp)',
+   desc:'Copy files securely over SSH to/from remote hosts.',
+   cmd:'scp file user@host:/path',
+   tutorial:'Use -P <port> to specify non-standard SSH port.',
+   link:'https://linux.die.net/man/1/scp'},
+
+  {id:'ssh-client', level:'Basic', title:'SSH client (ssh)',
+   desc:'Connect to remote servers securely over SSH.',
+   cmd:'ssh user@host',
+   tutorial:'Use -i keyfile for key-based authentication and -p for custom port.',
+   link:'https://www.openssh.com/'},
+
+  {id:'ssh-keys', level:'Basic', title:'Create SSH keys (ssh-keygen)',
+   desc:'Generate public/private key pairs for passwordless auth.',
+   cmd:'ssh-keygen -t rsa -b 4096',
+   tutorial:'Use ssh-copy-id user@host to install the public key on servers.',
+   link:'https://www.ssh.com/academy/ssh/keygen'},
+
+  {id:'readwrite', level:'Basic', title:'Read/write text files',
+   desc:'View and edit content using CLI tools.',
+   cmd:'cat file.txt; echo "text" > file.txt; echo "more" >> file.txt',
+   tutorial:'Use > to overwrite and >> to append; use less or more to page long files.',
+   link:'https://linuxcommand.org/'},
+
+  {id:'zip', level:'Basic', title:'Zip/unzip / tar',
+   desc:'Compress and extract archives.',
+   cmd:'zip -r site.zip folder; unzip site.zip; tar -xzvf file.tar.gz',
+   tutorial:'Use tar -C to extract into a specific directory.',
+   link:'https://www.gnu.org/software/tar/manual/tar.html'},
+
+  {id:'logs', level:'Basic', title:'View logs',
+   desc:'Monitor log files in real-time.',
+   cmd:'tail -f /path/to/log',
+   tutorial:'Use grep to filter lines and tail -n to show recent entries.',
+   link:'https://linuxcommand.org/'},
+
+  {id:'sqlite3', level:'Basic', title:'Use sqlite3',
+   desc:'Work with simple local SQL databases.',
+   cmd:'sqlite3 database.db',
+   tutorial:'Inside sqlite3 use .tables and .schema; use SQL statements to query data.',
+   link:'https://www.sqlite.org/'},
+
+  {id:'media-player', level:'Basic', title:'Play/record audio (termux-media-player)',
+   desc:'Play or record audio using Termux:API tools.',
+   cmd:'termux-media-player play file.mp3 OR termux-audio-record',
+   tutorial:'Install termux-api package and the Termux:API helper app for Android integration.',
+   link:'https://wiki.termux.org/wiki/Termux:API#termux-media-player'},
+
+  // Intermediate
+  {id:'tmux', level:'Intermediate', title:'Run tmux',
+   desc:'Terminal multiplexer to manage multiple sessions in one screen.',
+   cmd:'tmux new -s session',
+   tutorial:'Detach with Ctrl-B then D; reattach with tmux attach -t session.',
+   link:'https://github.com/tmux/tmux/wiki'},
+
+  {id:'neovim', level:'Intermediate', title:'Use neovim',
+   desc:'Modern Vim fork with plugin ecosystem and improvements.',
+   cmd:'nvim file',
+   tutorial:'Manage plugins with packer or vim-plug and configure init.vim/init.lua.',
+   link:'https://neovim.io/'},
+
+  {id:'configure-shell', level:'Intermediate', title:'Configure shell (bashrc, zshrc)',
+   desc:'Customize prompt, aliases, environment variables and startup behavior.',
+   cmd:'edit ~/.bashrc OR ~/.zshrc then source ~/.bashrc',
+   tutorial:'Add aliases and PATH modifications; reload with source or open new shell.',
+   link:'https://linuxcommand.org/'},
+
+  {id:'ohmyzsh', level:'Intermediate', title:'Install Oh My Zsh',
+   desc:'Enhance Zsh with themes, plugins and improved UX.',
+   cmd:'sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"',
+   tutorial:'Pick themes (e.g., powerlevel10k) and install plugins for git, autosuggestions.',
+   link:'https://github.com/ohmyzsh/ohmyzsh'},
+
+  {id:'fish', level:'Intermediate', title:'Use fish shell',
+   desc:'User-friendly shell with sane defaults and auto-suggestions.',
+   cmd:'pkg install fish; fish',
+   tutorial:'Set fish as default if supported or use chsh; configure via fish_config.',
+   link:'https://fishshell.com/'},
+
+  {id:'node-express', level:'Intermediate', title:'Run Node/Express apps',
+   desc:'Host lightweight JavaScript web servers using Express.',
+   cmd:'node app.js (Express-based server)',
+   tutorial:'Use pm2, tmux, or system supervisor to keep servers running.',
+   link:'https://expressjs.com/'},
+
+  {id:'flask-django', level:'Intermediate', title:'Run Flask/Django apps',
+   desc:'Host Python web applications locally for development.',
+   cmd:'flask run OR python manage.py runserver 0.0.0.0:8000',
+   tutorial:'Use virtualenv and requirements.txt; configure allowed hosts for Django.',
+   link:'https://flask.palletsprojects.com/'},
+
+  {id:'host-local-web', level:'Intermediate', title:'Host local web server (PHP/Node/Python)',
+   desc:'Serve development apps on local network for testing or demos.',
+   cmd:'php -S 0.0.0.0:8000 OR node server.js OR python3 -m http.server 8000',
+   tutorial:'Open firewall or use network IP/port to access from other devices; use reverse SSH or ngrok alternative if exposure needed.',
+   link:'https://developer.mozilla.org/'},
+
+  {id:'ffmpeg', level:'Intermediate', title:'Use ffmpeg (convert audio/video)',
+   desc:'Powerful media conversion and processing tool.',
+   cmd:'ffmpeg -i in.mp4 -vn -acodec libmp3lame out.mp3',
+   tutorial:'Trim with -ss and -t; transcode codecs with -c:v/-c:a options.',
+   link:'https://ffmpeg.org/'},
+
+  {id:'imagemagick', level:'Intermediate', title:'Use ImageMagick',
+   desc:'Command-line image manipulation and conversion.',
+   cmd:'convert in.png out.jpg OR mogrify -resize 800x800 *.png',
+   tutorial:'Use mogrify for batch operations; check memory usage for large images.',
+   link:'https://imagemagick.org/'},
+
+  {id:'rclone', level:'Intermediate', title:'Use rclone (sync cloud storage)',
+   desc:'Sync, copy and manage files across cloud providers.',
+   cmd:'rclone copy /path remote:bucket -P',
+   tutorial:'Run rclone config to add remotes; use -P for progress.',
+   link:'https://rclone.org/'},
+
+  {id:'aria2', level:'Intermediate', title:'Use aria2 (download manager / torrents)',
+   desc:'Multi-source downloader and lightweight torrent client.',
+   cmd:'aria2c "http://example.com/file"',
+   tutorial:'Use -x to increase connections for faster downloads; configure RPC for remote control.',
+   link:'https://aria2.github.io/'},
+
+  {id:'yt-dlp', level:'Intermediate', title:'Use youtube-dl / yt-dlp',
+   desc:'Download videos and audio from many platforms.',
+   cmd:'yt-dlp <video-url> -o "%(title)s.%(ext)s"',
+   tutorial:'Respect copyright and terms of service; use -f to pick formats.',
+   link:'https://github.com/yt-dlp/yt-dlp'},
+
+  {id:'cron-like', level:'Intermediate', title:'Use cron-like scheduling (termux-job-scheduler)',
+   desc:'Schedule periodic or delayed jobs on-device without root.',
+   cmd:'termux-job-scheduler --jobid 1 --period 3600 --command "/data/data/com.termux/files/home/myscript.sh"',
+   tutorial:'Use Termux:Boot or Termux:Tasker for startup and advanced scheduling integration.',
+   link:'https://wiki.termux.org/wiki/Termux:Boot'},
+
+  {id:'termux-widget', level:'Intermediate', title:'Use termux-widget',
+   desc:'Add home-screen widgets that run Termux scripts quickly.',
+   cmd:'Create scripts in ~/.shortcuts and add widget from launcher',
+   tutorial:'Place executable scripts in ~/.shortcuts; tap widget to run.',
+   link:'https://wiki.termux.org/wiki/Termux:Widget'},
+
+  {id:'termux-api', level:'Intermediate', title:'Use termux-api (SMS, camera, location, contacts)',
+   desc:'Access Android device features from Termux via termux-api commands.',
+   cmd:'termux-sms-send -n 0917xxxxxxx "Hello from Termux"',
+   tutorial:'Install termux-api package and Termux:API app; grant permissions when prompted.',
+   link:'https://wiki.termux.org/wiki/Termux:API'},
+
+  {id:'adb-client', level:'Intermediate', title:'Use adb (Android Debug Bridge) client',
+   desc:'Interact with Android device via adb for debugging and automation.',
+   cmd:'adb devices; adb shell',
+   tutorial:'Enable USB debugging in developer options; use adb over TCP or USB.',
+   link:'https://developer.android.com/studio/command-line/adb'},
+
+  {id:'rsync', level:'Intermediate', title:'Use rsync',
+   desc:'Efficiently sync files and directories with remote hosts.',
+   cmd:'rsync -avP /src remote:/dest',
+   tutorial:'Use -z for compression and --delete to mirror directories.',
+   link:'https://rsync.samba.org/'},
+
+  {id:'gpg', level:'Intermediate', title:'Use GPG (encrypt/decrypt)',
+   desc:'Encrypt files, sign and verify data using OpenPGP.',
+   cmd:'gpg --full-generate-key; gpg -c file; gpg --decrypt file.gpg',
+   tutorial:'Use public/private keys to share encrypted files securely.',
+   link:'https://gnupg.org/'},
+
+  {id:'mysql-client', level:'Intermediate', title:'Use MariaDB / MySQL client',
+   desc:'Connect to MySQL-compatible databases from Termux.',
+   cmd:'mysql -u user -p -h host -P 3306',
+   tutorial:'Use SSL/tunnel for secure remote DB connections and .my.cnf for credentials.',
+   link:'https://mariadb.org/'},
+
+  {id:'postgres-client', level:'Intermediate', title:'Use PostgreSQL client',
+   desc:'Connect to PostgreSQL databases from Termux.',
+   cmd:'psql -h host -U user -d dbname',
+   tutorial:'Use .pgpass for passwordless login and SSL when connecting remotely.',
+   link:'https://www.postgresql.org/'},
+
+  {id:'python-data', level:'Intermediate', title:'Use Python data analysis libs (pandas, numpy)',
+   desc:'Perform data analysis and manipulation on-device.',
+   cmd:'python3 -c "import pandas as pd; import numpy as np"',
+   tutorial:'Use smaller datasets or sample data due to mobile memory limits.',
+   link:'https://pandas.pydata.org/'},
+
+  {id:'simple-bots', level:'Intermediate', title:'Run simple bots (Telegram, Discord)',
+   desc:'Host chatbots and automation scripts directly in Termux.',
+   cmd:'python bot.py',
+   tutorial:'Keep API tokens secret and consider using webhooks or polling depending on need.',
+   link:'https://core.telegram.org/bots/api'},
+
+  {id:'headless-scraping', level:'Intermediate', title:'Use headless browsers / scraping (requests, puppeteer via Node)',
+   desc:'Automate browser tasks and scrape web pages headlessly.',
+   cmd:'node puppeteer.js OR python scraper.py',
+   tutorial:'Respect robots.txt and site terms; avoid overloading target servers.',
+   link:'https://pptr.dev/'},
+
+  {id:'cli-tools', level:'Intermediate', title:'Build and run small CLI tools',
+   desc:'Create command-line helpers and utilities.',
+   cmd:'node cli.js OR python cli.py (with #!/usr/bin/env python3 and chmod +x cli.py)',
+   tutorial:'Add usage documentation and flags with argparse or yargs.',
+   link:'https://opensource.com/article/19/7/command-line-interface'},
+
+  // Advanced
+  {id:'compile-c', level:'Advanced', title:'Compile C/C++ (clang, gcc via toolchains)',
+   desc:'Compile native binaries on-device using clang or cross-toolchains.',
+   cmd:'clang hello.c -o hello; ./hello',
+   tutorial:'Install clang and relevant -dev libraries; expect limited performance on mobile.',
+   link:'https://clang.llvm.org/'},
+
+  {id:'java', level:'Advanced', title:'Run Java (javac/java)',
+   desc:'Compile and run Java programs within Termux.',
+   cmd:'javac Hello.java; java Hello',
+   tutorial:'Install openjdk package; manage CLASSPATH for dependencies.',
+   link:'https://openjdk.org/'},
+
+  {id:'go', level:'Advanced', title:'Build Go programs',
+   desc:'Compile Go binaries for the device or cross-compile.',
+   cmd:'go build ./... OR GOOS=linux GOARCH=arm go build -o app',
+   tutorial:'Set GOOS/GOARCH to target other platforms when cross-compiling.',
+   link:'https://golang.org/'},
+
+  {id:'rust', level:'Advanced', title:'Build Rust programs (cargo)',
+   desc:'Use Cargo to build and manage Rust projects.',
+   cmd:'cargo build --release',
+   tutorial:'Install rust via rustup; watch storage and memory while building on-device.',
+   link:'https://www.rust-lang.org/'},
+
+  {id:'cross-compile', level:'Advanced', title:'Cross-compile binaries',
+   desc:'Produce binaries for other architectures (useful for distribution).',
+   cmd:'GOOS=linux GOARCH=arm go build',
+   tutorial:'Use qemu and cross toolchains to test target architecture binaries.',
+   link:'https://github.com/'},
+
+  {id:'proot-distro', level:'Advanced', title:'Use proot to install full Linux distros (Ubuntu, Debian, Arch)',
+   desc:'Run a full distro environment inside Termux using proot-distro.',
+   cmd:'proot-distro install ubuntu-20.04; proot-distro login ubuntu-20.04',
+   tutorial:'Provides chroot-like environment; install packages inside the distro for more tools.',
+   link:'https://github.com/termux/proot-distro'},
+
+  {id:'gui-proot', level:'Advanced', title:'Run GUI desktop inside proot + VNC (XFCE/LXDE)',
+   desc:'Run a desktop environment accessible via VNC server.',
+   cmd:'install XFCE inside distro and run vncserver :1; connect with VNC client',
+   tutorial:'Install lightweight DE and VNC server; use compression for better performance.',
+   link:'https://wiki.termux.org/wiki/GUI'},
+
+  {id:'vnc', level:'Advanced', title:'Use VNC server / client',
+   desc:'Access GUI apps over VNC from another device.',
+   cmd:'vncserver :1; vncviewer ip:1',
+   tutorial:'Use password-protected sessions and tunnel VNC over SSH if exposing externally.',
+   link:'https://tigervnc.org/'},
+
+  {id:'system-services', level:'Advanced', title:'Run system services inside proot',
+   desc:'Start services and daemons inside the chroot-like distro environment.',
+   cmd:'systemctl start <service> (may be limited inside proot)',
+   tutorial:'If systemd is unavailable, use supervisord or runit equivalents to manage services.',
+   link:'https://github.com/termux/proot-distro'},
+
+  {id:'reverse-ssh', level:'Advanced', title:'Set up reverse SSH tunnels',
+   desc:'Expose local ports on a remote server via SSH reverse tunneling.',
+   cmd:'ssh -R 80:localhost:8000 user@remoteserver',
+   tutorial:'Useful for exposing local web apps behind NAT; secure remote host properly.',
+   link:'https://linuxize.com/post/ssh-reverse-tunneling/'},
+
+  {id:'host-prod', level:'Advanced', title:'Host production-like web apps (NGINX + app)',
+   desc:'Serve web apps with NGINX as reverse proxy and upstream app servers.',
+   cmd:'nginx -c /path/to/nginx.conf',
+   tutorial:'Ensure proper process supervision, logs, and resource limits on mobile.',
+   link:'https://nginx.org/'},
+
+  {id:'host-db', level:'Advanced', title:'Host databases locally (MariaDB/Postgres)',
+   desc:'Run small database instances on-device for development.',
+   cmd:'mysqld_safe OR postgres -D /path/to/data',
+   tutorial:'Monitor storage and backups; mobile hardware may limit DB performance.',
+   link:'https://mariadb.org/'},
+
+  {id:'dns-tools', level:'Advanced', title:'Use nslookup/dig and network diagnostics',
+   desc:'Inspect DNS, records and perform network troubleshooting.',
+   cmd:'dig example.com; nslookup example.com',
+   tutorial:'Combine with traceroute and ping to diagnose connectivity issues.',
+   link:'https://linux.die.net/man/1/dig'},
+
+  {id:'nmap', level:'Advanced', title:'Use nmap (network scanning for inventory)',
+   desc:'Discover hosts and services on a network for inventory and auditing (authorized use only).',
+   cmd:'nmap -sV target',
+   tutorial:'Use responsibly and only on networks you own or have permission to scan.',
+   link:'https://nmap.org/'},
+
+  {id:'metasploit', level:'Advanced', title:'Use metasploit-framework (authorized pen-testing)',
+   desc:'Security testing framework — only for authorized research and labs.',
+   cmd:'msfconsole',
+   tutorial:'Use in isolated test environments and with explicit permission.',
+   link:'https://github.com/rapid7/metasploit-framework'},
+
+  {id:'sqlmap', level:'Advanced', title:'Use sqlmap (authorized security testing)',
+   desc:'Automated SQL injection testing tool (authorized use only).',
+   cmd:'sqlmap -u "http://site/?id=1"',
+   tutorial:'Only test targets you own or have permission to test; avoid misuse.',
+   link:'https://sqlmap.org/'},
+
+  {id:'hydra', level:'Advanced', title:'Use hydra (authorized password auditing)',
+   desc:'Password brute-force tool used for authorized auditing.',
+   cmd:'hydra -l user -P passlist host service',
+   tutorial:'Use responsibly during authorized security assessments only.',
+   link:'https://github.com/vanhauser-thc/thc-hydra'},
+
+  {id:'aircrack', level:'Advanced', title:'Use aircrack-ng (authorized wireless testing, root needed)',
+   desc:'Wireless auditing suite; chipset support and root may be required.',
+   cmd:'airmon-ng; airodump-ng',
+   tutorial:'Requires compatible hardware and drivers; use only with permission.',
+   link:'https://www.aircrack-ng.org/'},
+
+  {id:'automate-pipeline', level:'Advanced', title:'Automate complex pipelines (scripts + cron + webhooks)',
+   desc:'Orchestrate multi-step automated workflows and integrate with webhooks.',
+   cmd:'bash pipeline.sh && curl https://hook.site/xyz',
+   tutorial:'Combine scripts, job-scheduler and webhooks for notifications and chaining steps.',
+   link:'https://docs.github.com/actions'},
+
+  {id:'proxy-servers', level:'Advanced', title:'Setup proxy servers (squid, tinyproxy)',
+   desc:'Run HTTP proxies for caching or forwarding requests.',
+   cmd:'squid -z && squid',
+   tutorial:'Configure ACLs and restrict access to trusted clients only.',
+   link:'http://www.squid-cache.org/'},
+
+  {id:'openvpn', level:'Advanced', title:'Setup OpenVPN client',
+   desc:'Connect to VPN endpoints using OpenVPN configs.',
+   cmd:'openvpn --config client.ovpn',
+   tutorial:'Use credentials or certificates as provided by VPN provider; monitor for leaks.',
+   link:'https://openvpn.net/'},
+
+  {id:'qemu', level:'Advanced', title:'Use system emulators / QEMU (limited)',
+   desc:'Emulate other architectures and run virtual machines (performance limited).',
+   cmd:'qemu-system-x86_64 -m 1024 -hda disk.img',
+   tutorial:'Testing and light virtualization only; heavy workloads will be slow on mobile.',
+   link:'https://www.qemu.org/'},
+
+  {id:'ci-local', level:'Advanced', title:'Run CI-like jobs locally',
+   desc:'Run local build and test pipelines on-device for quick checks.',
+   cmd:'bash run_ci.sh',
+   tutorial:'Good for small projects; avoid heavy parallel builds on mobile CPU.',
+   link:'https://github.com/'},
+
+  {id:'debug-binaries', level:'Advanced', title:'Debug binaries (gdb, lldb)',
+   desc:'Inspect and debug native programs with symbols.',
+   cmd:'gdb ./binary',
+   tutorial:'Install debugging symbols and run under gdb to step through code.',
+   link:'https://www.gnu.org/software/gdb/'},
+
+  {id:'tcpdump', level:'Advanced', title:'Use packet capture (tcpdump) and network analysis',
+   desc:'Capture network traffic to pcap for later analysis.',
+   cmd:'tcpdump -i any -w capture.pcap',
+   tutorial:'Requires permissions; analyze captures with Wireshark or tshark off-device.',
+   link:'https://www.tcpdump.org/'},
+
+  {id:'git-advanced', level:'Advanced', title:'Advanced Git workflows (submodules, hooks)',
+   desc:'Manage complex repositories using submodules, hooks, and automation.',
+   cmd:'git submodule add <url> path',
+   tutorial:'Use hooks to automate pre-commit checks or CI triggers.',
+   link:'https://git-scm.com/docs/githooks'},
+
+  {id:'create-packages', level:'Advanced', title:'Create and sign packages',
+   desc:'Package software and sign releases for distribution.',
+   cmd:'dpkg-deb --build pkgdir',
+   tutorial:'Follow packaging guidelines for target distribution and sign packages securely.',
+   link:'https://www.debian.org/doc/manuals/maint-guide/'},
+
+  // Hidden / Power-user
+  {id:'addons', level:'Hidden', title:'Create custom Termux add-ons and plugins',
+   desc:'Develop extensions that enhance Termux features and workflows.',
+   cmd:'Create package scripts and termux-package.xml according to guidelines',
+   tutorial:'Follow termux-packages contribution guide and test thoroughly on devices.',
+   link:'https://github.com/termux/termux-packages'},
+
+  {id:'publish-packages', level:'Hidden', title:'Build and publish Termux packages',
+   desc:'Package and contribute software to Termux package repository.',
+   cmd:'git clone https://github.com/termux/termux-packages.git && ./build-package.sh',
+   tutorial:'Read CONTRIBUTING.md and test builds in isolated environment before submitting PRs.',
+   link:'https://github.com/termux/termux-packages'},
+
+  {id:'kernel-exp', level:'Hidden', title:'Kernel-level experimentation (where device permits)',
+   desc:'Perform kernel experiments when supported by the device (risk of bricking).',
+   cmd:'(device-specific; requires build tools and bootloader access)',
+   tutorial:'Only attempt with deep kernel knowledge and on test devices or emulators.',
+   link:'https://www.kernel.org/'},
+
+  {id:'exploit-frameworks', level:'Hidden', title:'Use exploit frameworks for research (authorized lab only)',
+   desc:'Research-only exploitation frameworks — legal & ethical constraints apply.',
+   cmd:'(framework-specific commands)',
+   tutorial:'Use only in controlled, authorized environments for research and learning.',
+   link:'https://github.com/'},
+
+  {id:'magisk', level:'Hidden', title:'Develop root-level Android modules (Magisk modules) (root required)',
+   desc:'Create modules that modify system behavior — requires rooted device.',
+   cmd:'Prepare module directory with module.prop and scripts, zip and install via Magisk Manager',
+   tutorial:'Test modules on emulator or spare device before applying to main device.',
+   link:'https://topjohnwu.github.io/Magisk/'},
+
+  {id:'device-automation', level:'Hidden', title:'Write and run device automation that interacts with Android internals',
+   desc:'Automate UI interactions and system tasks via adb/uiautomator and scripting.',
+   cmd:'adb shell input tap X Y; uiautomator runtest mytest.jar',
+   tutorial:'Use responsibly; ensure necessary permissions and testing on non-critical devices.',
+   link:'https://developer.android.com/training/testing/ui-automator'},
+
+  {id:'kali-proot', level:'Hidden', title:'Run full Kali toolset inside proot (for legal security research)',
+   desc:'Install Kali inside proot to access a broad toolset for research (authorized use).',
+   cmd:'proot-distro install kali; proot-distro login kali',
+   tutorial:'Use only on systems you own or have permission to test; prefer VMs or spare devices.',
+   link:'https://www.kali.org/'},
+
+  {id:'qemu-arch', level:'Hidden', title:'Emulate other architectures with QEMU and cross-debug',
+   desc:'Emulate and debug binaries for other CPU architectures.',
+   cmd:'qemu-system-arm -M versatilepb -kernel zImage -hda disk.img',
+   tutorial:'Combine qemu with gdbserver to cross-debug target binaries.',
+   link:'https://www.qemu.org/'},
+
+  {id:'portable-dev', level:'Hidden', title:'Create portable dev environments for team use (dotfiles + scripts)',
+   desc:'Share reproducible environments via dotfiles, scripts and small containers.',
+   cmd:'git clone https://github.com/you/dotfiles && ./install.sh',
+   tutorial:'Document install steps and keep scripts idempotent for team use.',
+   link:'https://github.com/'},
+
+  {id:'persistence', level:'Hidden', title:'Advanced persistence & startup automation (init scripts inside proot)',
+   desc:'Configure services to start automatically inside proot environments.',
+   cmd:'Setup init scripts or cron jobs inside distro to launch services at boot/login',
+   tutorial:'Be careful with battery and background resource usage on mobile devices.',
+   link:'https://github.com/termux/termux-app'},
+
+  {id:'fleet', level:'Hidden', title:'Automated remote management (fleet of Termux instances via SSH)',
+   desc:'Manage multiple devices using SSH orchestration and centralized scripts.',
+   cmd:'for host in hosts.txt; do ssh $host "command"; done',
+   tutorial:'Use SSH keys, inventory files, and monitor for failures; keep commands idempotent.',
+   link:'https://github.com/'},
+
+  {id:'android-app-cli', level:'Hidden', title:'Build native Android apps from CLI (SDK + gradle wrappers)',
+   desc:'Compile Android apps from command line using Gradle and Android SDK.',
+   cmd:'./gradlew assembleDebug',
+   tutorial:'Install Android SDK platform-tools and build-tools; configure ANDROID_HOME.',
+   link:'https://developer.android.com/studio/command-line'},
+
+  {id:'uiautomator', level:'Hidden', title:'Automate UI interactions (uiautomator, adb scripting) (may require adb/permissions)',
+   desc:'Script UI interactions for testing and automation on Android.',
+   cmd:'adb shell uiautomator runtest mytest.jar',
+   tutorial:'Requires proper permissions and testing to avoid unintended device interactions.',
+   link:'https://developer.android.com/training/testing/ui-automator'},
+
+  {id:'tui', level:'Hidden', title:'Custom terminal UI apps (ncurses / rich TUI)',
+   desc:'Build terminal UI apps for richer CLI user experiences.',
+   cmd:'python -m pip install rich; python app.py',
+   tutorial:'Use libraries like ncurses, blessed or rich to craft interactive CLI apps.',
+   link:'https://github.com/willmcgugan/rich'},
+
+  {id:'ml-infer', level:'Hidden', title:'Run lightweight ML inference with hardware acceleration (if available)',
+   desc:'Run small ML models on-device using TensorFlow Lite or ONNX runtimes.',
+   cmd:'python infer.py --model tiny.tflite',
+   tutorial:'Prefer quantized models and small architectures for mobile performance.',
+   link:'https://www.tensorflow.org/lite'},
+
+  {id:'game-servers', level:'Hidden', title:'Host headless game servers',
+   desc:'Run lightweight game servers for private or LAN use.',
+   cmd:'./start-server.sh',
+   tutorial:'Monitor CPU and memory; limit player slots to match device capability.',
+   link:'https://github.com/'},
+
+  {id:'proxy-vpn', level:'Hidden', title:'Create/operate SOCKS/HTTP proxy/VPN gateways',
+   desc:'Route traffic through device acting as a gateway or proxy endpoint.',
+   cmd:'ssh -D 1080 user@remote',
+   tutorial:'Secure and monitor open ports; use authentication and firewall rules.',
+   link:'https://github.com/'},
+
+  {id:'forensics', level:'Hidden', title:'Advanced forensics (log carving, image mounts) (legal use only)',
+   desc:'Perform limited forensic operations in controlled and legal contexts.',
+   cmd:'dd if=image.img of=out.img bs=4M',
+   tutorial:'Follow legal and ethical guidelines and keep chain-of-custody when relevant.',
+   link:'https://github.com/'},
+
+  {id:'cli-saas', level:'Hidden', title:'Create CLI-first SaaS prototypes served from device',
+   desc:'Prototype web services directly from Termux for demos and testing.',
+   cmd:'node server.js OR flask run',
+   tutorial:'Use reverse SSH or secure tunneling for temporary public access; scale off-device later.',
+   link:'https://github.com/'},
+
+  {id:'gpio', level:'Hidden', title:'Hidden integrations with hardware (GPIO via USB adapters) (device-dependent)',
+   desc:'Interact with external hardware over USB/serial using adapters and drivers.',
+   cmd:'python3 gpio.py',
+   tutorial:'Requires compatible adapters and possibly kernel support; test on spare hardware.',
+   link:'https://github.com/'}
+];
+
+// UI logic
+let currentLevel = 'All';
+
+function renderList(){
+  const q = document.getElementById('q').value.toLowerCase().trim();
+  const container = document.getElementById('list');
+  container.innerHTML = '';
+  const groups = ['Basic','Intermediate','Advanced','Hidden'];
+  groups.forEach(g => {
+    const header = document.createElement('div');
+    header.className='section-title';
+    header.textContent = g;
+    container.appendChild(header);
+    ITEMS.filter(it => it.level === g)
+         .filter(it => !q || it.title.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || (it.cmd && it.cmd.toLowerCase().includes(q)))
+         .forEach(it => {
+      const btn = document.createElement('div');
+      btn.className='item';
+      btn.innerHTML = `<div class="t">${it.title}</div><div class="s">${escapeHtml(it.cmd || '')}</div>`;
+      btn.onclick = ()=> showDetail(it.id);
+      container.appendChild(btn);
+    });
+  });
+}
+
+function filterLevel(level){
+  currentLevel = level;
+  const container = document.getElementById('list');
+  container.innerHTML = '';
+  const q = document.getElementById('q').value.toLowerCase().trim();
+  if(level === 'All'){ renderList(); return; }
+  const header = document.createElement('div');
+  header.className='section-title';
+  header.textContent = level;
+  container.appendChild(header);
+  ITEMS.filter(it => it.level === level)
+       .filter(it => !q || it.title.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || (it.cmd && it.cmd.toLowerCase().includes(q)))
+       .forEach(it => {
+    const btn = document.createElement('div');
+    btn.className='item';
+    btn.innerHTML = `<div class="t">${it.title}</div><div class="s">${escapeHtml(it.cmd || '')}</div>`;
+    btn.onclick = ()=> showDetail(it.id);
+    container.appendChild(btn);
+  });
+}
+
+function showDetail(id){
+  const it = ITEMS.find(x=>x.id===id);
+  const d = document.getElementById('detail');
+  if(!it){ d.innerHTML = '<div class="card">No data found.</div>'; return; }
+  d.innerHTML = `
+    <h1>${it.title}</h1>
+    <div class="meta">Level: ${it.level}</div>
+    <div class="card">
+      <p class="small" style="color:var(--muted)">${it.desc}</p>
+      <h3 style="margin-top:12px">Example command</h3>
+      <pre id="cmd">${escapeHtml(it.cmd)}</pre>
+      <div class="btns">
+        <button class="btn" onclick="copyCmd()">Copy command</button>
+        <a class="btn btn ghost" href="${it.link}" target="_blank" rel="noreferrer">Open docs / GitHub</a>
+      </div>
+      <h3 style="margin-top:12px">Quick tutorial / tips</h3>
+      <p class="small" style="color:var(--muted)">${it.tutorial}</p>
+    </div>
+  `;
+  window._currentCmd = it.cmd;
+}
+
+function copyCmd(){
+  if(!window._currentCmd) return alert('No command selected');
+  navigator.clipboard.writeText(window._currentCmd).then(()=> {
+    // small non-intrusive confirmation
+    const orig = document.title;
+    document.title = '✓ Command copied';
+    setTimeout(()=> document.title = orig,1200);
+    alert('Command copied to clipboard');
+  }).catch(()=> alert('Copy failed — try selecting and copying manually'));
+}
+
+function escapeHtml(str){
+  if(!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// initial render
+renderList();
+</script>
+</body>
+</html>
